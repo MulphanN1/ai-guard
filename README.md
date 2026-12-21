@@ -1,5 +1,9 @@
 # AI Guard (Claude × Agy) — v6.0.1
 
+[![Latest Release](https://img.shields.io/github/v/release/MulphanN1/ai-guard?label=release&color=3186ff)](https://github.com/MulphanN1/ai-guard/releases/latest)
+[![CI](https://github.com/MulphanN1/ai-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/MulphanN1/ai-guard/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-38c980)](LICENSE)
+
 Автономная утилита для Windows 10/11 (x64) для безопасной работы с **Claude AI**, **Google Antigravity 2.0**, **`agy.exe` CLI** и **Gemini** через любой VPN.
 
 ## Скачать готовый `.exe`
@@ -40,3 +44,9 @@ python -m venv .venv
 ```
 
 Релизы публикуются автоматически через GitHub Actions (`.github/workflows/release.yml`) при пуше тега `v*`.
+
+## Как устроено автообновление
+
+1. Через ~3,5 секунды после запуска (или по кнопке **«Проверить обновления»** в Настройках) AI Guard опрашивает `https://api.github.com/repos/MulphanN1/ai-guard/releases/latest`.
+2. Если версия в релизе новее текущей — появляется кнопка **`⬆ Обновить до v…`** в шапке Простого режима и в сайдбаре Расширенного.
+3. По клику программа скачивает подходящий артефакт (`.zip` для `--onedir` или `-Portable.exe` для `--onefile`), сверяет его контрольную сумму с **`SHA256SUMS.txt`**, атомарно заменяет файлы (не трогая конфиг и `data\`) и перезапускается через `AIGuard_Simple` (если включены права админа без UAC).
