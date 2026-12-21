@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta http-equiv="Pragma" content="no-cache" />
+<title>AI Guard — Claude × Agy</title>
+<link rel="stylesheet" href="styles.css?v=6.0.0" />
+</head>
+<body class="mode-simple">
+
+<!-- ===================== ПРОСТОЙ РЕЖИМ (АВТОПОЧИНКА ЦИКЛАМИ) ===================== -->
+<div class="simple-shell" id="simple-shell">
+  <header class="simple-top">
+    <div class="brand-head">
+      <div class="brand-mark" title="50% Claude · 50% Google Antigravity">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <g stroke="#D97757" stroke-width="2.1" stroke-linecap="round">
+            <line x1="12" y1="2.5" x2="12" y2="21.5"/>
+            <line x1="2.5" y1="12" x2="21.5" y2="12"/>
+            <line x1="5.2" y1="5.2" x2="18.8" y2="18.8"/>
+            <line x1="18.8" y1="5.2" x2="5.2" y2="18.8"/>
+          </g>
+          <circle cx="12" cy="12" r="3" fill="#D97757"/>
+        </svg>
+        <svg viewBox="0 0 180 180" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="ag-g-simple" x1="25" y1="150" x2="155" y2="30" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#3186FF"/>
+              <stop offset="45%" stop-color="#00B95C"/>
+              <stop offset="72%" stop-color="#FFE432"/>
+              <stop offset="100%" stop-color="#FC413D"/>
+            </linearGradient>
+          </defs>
+          <path d="M144.2 149.1C151.7 154.7 163 150.9 152.7 140.6C121.7 110.6 128.3 28.1 89.9 28.1C51.4 28.1 58 110.6 27.1 140.6C15.8 151.9 28 154.7 35.5 149.1C64.6 129.4 62.7 94.7 89.9 94.7C117.1 94.7 115.2 129.4 144.2 149.1Z" fill="url(#ag-g-simple)"/>
+        </svg>
+      </div>
+      <div class="brand-info">
+        <div class="brand-row"><span>AI Guard</span><span class="ver" id="simple-ver">v6.0</span></div>
+        <small>авто-защита и починка</small>
+      </div>
+    </div>
+
+    <div class="simple-top-right">
+      <button class="upd-badge" id="btn-simple-update" style="display:none" title="Обновить из GitHub Releases">⬆ Обновить</button>
+      <button class="adm-badge" id="btn-simple-admin" title="Права администратора без UAC">🛡 …</button>
+      <button class="btn small" id="btn-to-advanced">Расширенный режим →</button>
+    </div>
+  </header>
+
+  <main class="simple-center">
+    <div class="simple-card">
+      <div class="ring-wrap">
+        <div class="status-ring" id="simple-ring">
+          <div class="ring-inner">
+            <div class="ring-score" id="simple-score">–</div>
+            <div class="ring-sub" id="simple-cycle">старт</div>
+          </div>
+        </div>
+      </div>
+
+      <h1 class="simple-title" id="simple-title">Запускаю проверку…</h1>
+      <p class="simple-desc" id="simple-desc">Циклично проверяю и чиню VPN, DNS, Firewall KS и защиту от утечек.</p>
+
+      <div class="simple-pills">
+        <div class="hpill" id="hpill-vpn"><span class="pdot"></span><span>VPN маршрут</span></div>
+        <div class="hpill" id="hpill-dns"><span class="pdot"></span><span>DNS / DoH</span></div>
+        <div class="hpill" id="hpill-fw"><span class="pdot"></span><span>Firewall KS</span></div>
+        <div class="hpill" id="hpill-wd"><span class="pdot"></span><span>Watchdog</span></div>
+      </div>
+
+      <div class="simple-launch">
+        <button class="btn big claude locked" id="btn-simple-claude" disabled>🔒 Claude</button>
+        <button class="btn big ag locked" id="btn-simple-google" disabled>🔒 Antigravity 2.0</button>
+      </div>
+
+      <div class="simple-loop-bar">
+        <button class="btn small" id="btn-simple-restart">Перезапустить цикл</button>
+        <button class="btn small bad-outline" id="btn-simple-stop" style="display:none">Стоп</button>
+        <button class="btn small" id="btn-simple-restore-tz" style="display:none">Вернуть пояс</button>
+      </div>
+
+      <div class="simple-log" id="simple-log">
+        <div class="slog info"><span class="st">…</span><span>Ожидаю первый цикл диагностики</span></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="simple-foot">
+    <button class="kill-btn simple-kill" id="btn-simple-kill">Экстренно закрыть (Ctrl+Alt+K)</button>
+    <div class="simple-foot-note" id="simple-kill-note">Закрывает Chrome, Claude и Antigravity + чистит DNS</div>
+  </footer>
+</div>
+
+<!-- ===================== РАСШИРЕННЫЙ РЕЖИМ ===================== -->
+<div class="app" id="advanced-shell">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-head">
+        <div class="brand-mark" title="50% Claude · 50% Google Antigravity">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <g stroke="#D97757" stroke-width="2.1" stroke-linecap="round">
+              <line x1="12" y1="2.5" x2="12" y2="21.5"/>
+              <line x1="2.5" y1="12" x2="21.5" y2="12"/>
+              <line x1="5.2" y1="5.2" x2="18.8" y2="18.8"/>
+              <line x1="18.8" y1="5.2" x2="5.2" y2="18.8"/>
+            </g>
+            <circle cx="12" cy="12" r="3" fill="#D97757"/>
+          </svg>
+          <svg viewBox="0 0 180 180" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ag-g-side" x1="25" y1="150" x2="155" y2="30" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#3186FF"/>
+                <stop offset="45%" stop-color="#00B95C"/>
+                <stop offset="72%" stop-color="#FFE432"/>
+                <stop offset="100%" stop-color="#FC413D"/>
+              </linearGradient>
+            </defs>
+            <path d="M144.2 149.1C151.7 154.7 163 150.9 152.7 140.6C121.7 110.6 128.3 28.1 89.9 28.1C51.4 28.1 58 110.6 27.1 140.6C15.8 151.9 28 154.7 35.5 149.1C64.6 129.4 62.7 94.7 89.9 94.7C117.1 94.7 115.2 129.4 144.2 149.1Z" fill="url(#ag-g-side)"/>
+          </svg>
+        </div>
+        <div class="brand-info">
+          <div class="brand-row"><span>AI Guard</span><span class="ver" id="app-ver">v6.0</span></div>
+          <small>проверка и kill-switch</small>
+        </div>
+      </div>
+      <div class="brand-pills">
+        <span class="pill claude">Claude</span>
+        <span class="pill ag">Agy 2.0</span>
+      </div>
+      <button class="mode-switch-btn" id="btn-to-simple">← Простой режим (авто)</button>
+      <button class="upd-badge side-upd" id="btn-side-update" style="display:none" title="Обновить из GitHub Releases">⬆ Обновить</button>
+    </div>
+
+    <nav class="nav">
+      <button class="active" data-tab="check">Проверка</button>
+      <button data-tab="procs">Процессы и KS <span class="count" id="nav-count">–</span></button>
+      <button data-tab="risks">Риски и история</button>
+      <button data-tab="settings">Настройки</button>
+    </nav>
+
+    <div class="guard-mini">
+      <div class="guard-mini-row"><span>Права</span><b id="side-adm">…</b></div>
+      <div class="guard-mini-row"><span>Watchdog</span><b id="side-wd" class="c-ok">…</b></div>
+      <div class="guard-mini-row"><span>Firewall KS</span><b id="side-fw">…</b></div>
+      <div class="guard-mini-row"><span>Сервер Pin</span><b id="side-pin">…</b></div>
+    </div>
+
+    <div class="kill-box">
+      <div class="kill-meta"><span id="kill-level">Уровень 2</span><span id="kill-hk" title="Глобальная горячая клавиша">Ctrl+Alt+K</span></div>
+      <button class="kill-btn" id="btn-kill">Экстренно закрыть</button>
+      <div class="kill-note" id="kill-note"></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <!-- ПРОВЕРКА -->
+    <section class="tab active" id="tab-check">
+      <div class="verdict">
+        <div class="verdict-main">
+          <div class="score" id="score">–<small>/100</small></div>
+          <div class="verdict-text">
+            <div class="verdict-title" id="v-title">Проверка…</div>
+            <div class="verdict-sub" id="v-sub"></div>
+            <div class="verdict-meta" id="v-meta"></div>
+          </div>
+        </div>
+        <div class="verdict-actions">
+          <button class="btn" id="btn-recheck" title="Обновить проверку (F5)">Проверить</button>
+          <button class="btn fix-ready" id="btn-fix" style="display:none">Починить</button>
+          <button class="btn claude locked" id="btn-launch-claude" disabled>🔒 Claude</button>
+          <button class="btn ag locked" id="btn-launch-google" disabled>🔒 Antigravity</button>
+        </div>
+      </div>
+
+      <div class="facts-duo">
+        <div class="fact-card claude-card">
+          <div class="fact-card-head">
+            <span class="fact-card-title c-claude">
+              <svg viewBox="0 0 24 24" fill="none"><g stroke="#D97757" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><line x1="5.2" y1="5.2" x2="18.8" y2="18.8"/><line x1="18.8" y1="5.2" x2="5.2" y2="18.8"/></g><circle cx="12" cy="12" r="3" fill="#D97757"/></svg>
+              Claude AI
+            </span>
+            <span class="mono" style="font-size:11px;color:var(--text-3)" id="f-claude-badge">–</span>
+          </div>
+          <dl class="facts">
+            <dt>Выходной IP</dt><dd class="selectable" id="f-claude">–</dd>
+            <dt>claude.ai</dt><dd id="f-avail">–</dd>
+            <dt>Оценка IP</dt><dd id="f-scores">–</dd>
+          </dl>
+        </div>
+
+        <div class="fact-card ag-card">
+          <div class="fact-card-head">
+            <span class="fact-card-title c-ag">
+              <svg viewBox="0 0 180 180" fill="none"><path d="M144.2 149.1C151.7 154.7 163 150.9 152.7 140.6C121.7 110.6 128.3 28.1 89.9 28.1C51.4 28.1 58 110.6 27.1 140.6C15.8 151.9 28 154.7 35.5 149.1C64.6 129.4 62.7 94.7 89.9 94.7C117.1 94.7 115.2 129.4 144.2 149.1Z" fill="#3186FF"/></svg>
+              Google · Antigravity · Gemini
+            </span>
+            <button class="btn small" id="btn-pin-quick" title="Закрепить текущую страну и IPv4 сервера">Закрепить IP</button>
+          </div>
+          <dl class="facts">
+            <dt>IPv4 сервера</dt><dd class="selectable" id="f-google-ip">–</dd>
+            <dt>Сервисы</dt><dd id="f-google-avail">–</dd>
+            <dt>Привязка</dt><dd id="f-pin">–</dd>
+          </dl>
+        </div>
+      </div>
+
+      <h2>Проверки</h2>
+      <div class="rows" id="checks"></div>
+
+      <details>
+        <summary>Как считается индекс</summary>
+        <div class="detail-body" id="breakdown"></div>
+      </details>
+      <details>
+        <summary>Данные Net.Coffee и ipnet.coffee</summary>
+        <div class="detail-body" id="coffee"></div>
+      </details>
+    </section>
+
+    <!-- ПРОЦЕССЫ И KILL-SWITCH -->
+    <section class="tab" id="tab-procs">
+      <h1>Процессы и Kill-Switch</h1>
+      <div class="sub" id="procs-sub"></div>
+
+      <h2>Защита от падения VPN-туннеля</h2>
+      <div class="shield-grid">
+        <div class="shield-card">
+          <div class="shield-card-top">
+            <div class="shield-card-title">Фоновый Tunnel Watchdog</div>
+            <label class="switch"><input type="checkbox" id="proc-wd-toggle" /><span></span></label>
+          </div>
+          <div class="shield-card-desc">Следит за реальным маршрутом <span class="mono">0.0.0.0/0</span> (~1 с реакция, игнорирует Radmin VPN и Teredo). При падении закрывает Chrome, Claude, Antigravity и <span class="mono">agy.exe</span>.</div>
+          <div class="shield-card-acts">
+            <span class="mono" style="font-size:12px" id="wd-detail">Статус: …</span>
+          </div>
+        </div>
+
+        <div class="shield-card">
+          <div class="shield-card-top">
+            <div class="shield-card-title">Windows Firewall Kill-Switch</div>
+            <span class="mono" style="font-size:12px" id="fw-badge">…</span>
+          </div>
+          <div class="shield-card-desc">Блокирует прямой выход Antigravity, language_server, <span class="mono">agy.exe</span> и Claude на физических адаптерах (0 мс утечки). Локальный <span class="mono">127.0.0.1</span> и VPN-туннель не трогает.</div>
+          <div class="shield-card-acts">
+            <button class="btn small ok-outline" id="btn-fw-enable">Включить Firewall KS</button>
+            <button class="btn small bad-outline" id="btn-fw-disable" style="display:none">Отключить правила</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="diag-note" id="nrpt-banner" style="display:none"></div>
+
+      <h2>Сейчас запущено</h2>
+      <div id="proc-list"></div>
+
+      <h2>Что закрывать при Kill-Switch</h2>
+      <div class="levels" id="levels">
+        <button class="level" data-level="1">1 · Только Chrome<small>chrome.exe и PWA</small></button>
+        <button class="level" data-level="2">2 · Chrome + Claude + Antigravity<small>включая language_server и agy.exe</small></button>
+        <button class="level" data-level="3">3 · Все браузеры + IDE<small>Edge, Brave, Firefox, Opera, Яндекс + Claude + Antigravity</small></button>
+      </div>
+
+      <div class="toolbar">
+        <button class="btn" id="btn-scan">Обновить</button>
+        <button class="btn" id="btn-dns">Сбросить DNS</button>
+      </div>
+
+      <h2>Последнее закрытие</h2>
+      <div class="report" id="kill-report">Ещё не запускалось.</div>
+    </section>
+
+    <!-- РИСКИ И ИСТОРИЯ -->
+    <section class="tab" id="tab-risks">
+      <h1>Как пользоваться и риски (Claude + Google)</h1>
+      <div class="steps">
+        <div><b>1.</b> Включи VPN на свой <b>постоянный сервер</b> — не прыгай по разным странам</div>
+        <div><b>2.</b> Включи <b>права админа без UAC</b>, <b>Firewall KS</b> и <b>Watchdog</b></div>
+        <div><b>3.</b> В <b>Простом режиме</b> программа сама всё чинит циклами и пускает при зелёном</div>
+        <div><b>4.</b> Перед выключением VPN жми <b>Ctrl+Alt+K</b> (закроет браузер/AI + сбросит DNS)</div>
+      </div>
+
+      <h2>Факторы риска (Claude AI + Google / Antigravity / Gemini)</h2>
+      <div class="sub">Сводка реальных факторов антифрода Anthropic и Google на базе практики использования из РФ через VPS/VPN.</div>
+      <table style="margin-top:10px">
+        <thead><tr><th style="width:24px">#</th><th style="width:265px">Фактор</th><th>Коротко</th></tr></thead>
+        <tbody id="risk-body"></tbody>
+      </table>
+
+      <h2>История выходов</h2>
+      <table>
+        <thead><tr><th>Время</th><th>IP (Claude / IPv4)</th><th>Страна / GL</th><th>Провайдер</th><th>NC</th><th>ipnet</th><th>Индекс</th></tr></thead>
+        <tbody id="history"></tbody>
+      </table>
+      <div class="toolbar"><button class="btn small" id="btn-clear-hist">Очистить историю</button></div>
+    </section>
+
+    <!-- НАСТРОЙКИ -->
+    <section class="tab" id="tab-settings">
+      <h1>Настройки</h1>
+
+      <h2>Права администратора (без окон UAC)</h2>
+      <div class="set"><div><div class="t">Статус прав и задач Планировщика Windows</div><div class="d" id="adm-status-desc">Проверяю…</div></div>
+        <div class="set-inline">
+          <button class="btn small ok-outline" id="btn-adm-install">Включить режим без UAC</button>
+          <button class="btn small bad-outline" id="btn-adm-uninstall" style="display:none">Удалить задачи</button>
+        </div></div>
+      <div class="set"><div><div class="t">Всегда запускаться с правами администратора</div><div class="d">Использует задачи Планировщика (1 раз подтвердил UAC — дальше мгновенно и без окон)</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-always-admin" /><span></span></label></div>
+
+      <h2>Простой режим и автопочинка циклами</h2>
+      <div class="set"><div><div class="t">Режим по умолчанию при обычном запуске</div><div class="d">На Рабочем столе также создаются отдельные ярлыки «Простой» и «Расширенный»</div></div>
+        <select class="select" id="cfg-ui-mode">
+          <option value="simple">Простой (автопочинка циклами)</option>
+          <option value="advanced">Расширенный (все вкладки)</option>
+        </select></div>
+      <div class="set"><div><div class="t">Автозапуск цикла при открытии Простого режима</div><div class="d">Сразу проверяет, чинит и разблокирует доступ</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-heal-auto" /><span></span></label></div>
+      <div class="set"><div><div class="t">Что чинить автоматически в цикле</div><div class="d">Выбери категории для тихой автопочинки</div></div>
+        <div class="heal-checks">
+          <label><input type="checkbox" id="cfg-hf-vpn" /> VPN</label>
+          <label><input type="checkbox" id="cfg-hf-dns" /> DNS/DoH</label>
+          <label><input type="checkbox" id="cfg-hf-fw" /> Firewall</label>
+          <label><input type="checkbox" id="cfg-hf-tz" /> Пояс</label>
+          <label><input type="checkbox" id="cfg-hf-chrome" /> Chrome</label>
+        </div></div>
+      <div class="set"><div><div class="t">Максимум не-VPN циклов автопочинки</div><div class="d">Ожидание ручного включения VPN не тратит этот лимит</div></div>
+        <input class="input mono" id="cfg-heal-max" type="number" min="1" max="60" style="min-width:90px;width:90px" /></div>
+      <div class="set"><div><div class="t">Автоматически открыть после готовности</div><div class="d">Если выключено — просто подсветит зелёные кнопки запуска</div></div>
+        <select class="select" id="cfg-heal-launch">
+          <option value="none">Ничего (открыть кнопки)</option>
+          <option value="claude">Открыть Claude</option>
+          <option value="google">Открыть Antigravity / Gemini</option>
+        </select></div>
+
+      <h2>Жёсткая привязка сервера (Pin) и защита от утечек</h2>
+      <div class="set"><div><div class="t">Закреплённая страна</div><div class="d">Блокирует запуск при случайном перескоке на другую страну</div></div>
+        <select class="select" id="cfg-pin-country">
+          <option value="ANY">Любая поддерживаемая (без пина)</option>
+          <option value="DE">Германия (DE) — строго</option>
+          <option value="NL">Нидерланды (NL) — строго</option>
+          <option value="FI">Финляндия (FI) — строго</option>
+          <option value="IT">Италия (IT) — строго</option>
+          <option value="FR">Франция (FR) — строго</option>
+          <option value="PL">Польша (PL) — строго</option>
+          <option value="SE">Швеция (SE) — строго</option>
+          <option value="CH">Швейцария (CH) — строго</option>
+          <option value="AT">Австрия (AT) — строго</option>
+          <option value="CZ">Чехия (CZ) — строго</option>
+          <option value="ES">Испания (ES) — строго</option>
+          <option value="GB">Великобритания (GB) — строго</option>
+          <option value="US">США (US) — строго</option>
+          <option value="CA">Канада (CA) — строго</option>
+          <option value="LV">Латвия (LV) — строго</option>
+          <option value="LT">Литва (LT) — строго</option>
+          <option value="EE">Эстония (EE) — строго</option>
+          <option value="TR">Турция (TR) — строго</option>
+          <option value="JP">Япония (JP) — строго</option>
+          <option value="SG">Сингапур (SG) — строго</option>
+        </select></div>
+      <div class="set"><div><div class="t">Закреплённый статический IPv4 сервера</div><div class="d">Любой другой IPv4 сразу даст красный СТОП</div></div>
+        <div class="set-inline">
+          <input class="input mono" id="cfg-pin-ipv4" placeholder="например 203.0.113.10 (пусто = выкл)" style="min-width:210px" />
+          <button class="btn small" id="btn-pin-from-check">Текущий</button>
+          <button class="btn small" id="btn-pin-clear" title="Сбросить привязку страны и IP">Сбросить</button>
+        </div></div>
+      <div class="set"><div><div class="t">Фоновый Tunnel Watchdog (авто-Kill при падении VPN)</div><div class="d">Следит за реальным маршрутом 0.0.0.0/0, игнорируя Radmin VPN и Teredo</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-watchdog" /><span></span></label></div>
+      <div class="set"><div><div class="t">Закрывать Google Antigravity при Kill-Switch</div><div class="d">Убивает <span class="mono">Antigravity.exe</span>, <span class="mono">language_server.exe</span> и <span class="mono">agy.exe</span> на уровне 2+</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-kill-ag" /><span></span></label></div>
+      <div class="set"><div><div class="t">Включать <span class="mono">agy.exe</span> (CLI) в Firewall Kill-Switch</div><div class="d">Рекомендуется. При переключении правила обновляются автоматически (если KS включён)</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-fw-agy" /><span></span></label></div>
+      <div class="set"><div><div class="t">Включать Chrome в Windows Firewall Kill-Switch</div><div class="d">Осторожно: при выключенном VPN Chrome не сможет открывать сайты, пока не выключишь Firewall KS</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-fw-chrome" /><span></span></label></div>
+
+      <h2>Запуск Claude AI</h2>
+      <div class="set"><div><div class="t">Что открывать кнопкой «Открыть Claude»</div><div class="d">Chrome, Claude Desktop или своя команда</div></div>
+        <select class="select" id="cfg-target">
+          <option value="chrome">Google Chrome</option>
+          <option value="claude_desktop">Claude Desktop</option>
+          <option value="custom">Своя команда</option>
+        </select></div>
+      <div class="set" id="row-profile"><div><div class="t">Профиль Chrome для Claude</div><div class="d">Из этого профиля читаются язык и автовосстановление вкладок</div></div>
+        <select class="select" id="cfg-profile"></select></div>
+      <div class="set" id="row-url"><div><div class="t">Адрес Claude</div></div>
+        <input class="input mono" id="cfg-url" /></div>
+      <div class="set" id="row-cmd" style="display:none"><div><div class="t">Команда</div></div>
+        <input class="input mono" id="cfg-cmd" placeholder="C:\путь\к\программе.exe" /></div>
+
+      <h2>Запуск Google · Antigravity 2.0 · Gemini</h2>
+      <div class="set"><div><div class="t">Что открывать кнопкой «Antigravity 2.0 / Gemini»</div><div class="d">Приложение Antigravity 2.0, классический IDE или веб в отдельном профиле Chrome</div></div>
+        <select class="select" id="cfg-google-target">
+          <option value="antigravity_2">Google Antigravity 2.0</option>
+          <option value="antigravity_ide">Google Antigravity IDE</option>
+          <option value="gemini_chrome">Gemini (gemini.google.com в Chrome)</option>
+          <option value="aistudio_chrome">Google AI Studio (Chrome)</option>
+        </select></div>
+      <div class="set" id="row-google-profile"><div><div class="t">Отдельный профиль Chrome для Google AI</div><div class="d">Используй отдельный профиль Chrome, не смешивая с основным</div></div>
+        <select class="select" id="cfg-google-profile"></select></div>
+
+      <h2>Поведение и интерфейс</h2>
+      <div class="set"><div><div class="t">Блокировать кнопки запуска при нарушении правил</div><div class="d">Замок, если страна запрещена или не совпадает с Pin, Google видит РФ, или сервер недоступен</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-block" /><span></span></label></div>
+      <div class="set"><div><div class="t">Строгий лок: блокировать и при жёлтых замечаниях</div><div class="d">Откроет доступ только при зелёном статусе</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-lock-caution" /><span></span></label></div>
+      <div class="set"><div><div class="t">Проверять при запуске (в Расширенном режиме)</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-auto" /><span></span></label></div>
+      <div class="set"><div><div class="t">Масштаб интерфейса</div><div class="d">Вживую: Ctrl + «+» / «-» / колесо мыши (Ctrl+0 — сброс)</div></div>
+        <select class="select" id="cfg-zoom">
+          <option value="80">80%</option>
+          <option value="90">90%</option>
+          <option value="100">100%</option>
+          <option value="110">110% (рекомендуется)</option>
+          <option value="115">115%</option>
+          <option value="125">125%</option>
+          <option value="135">135%</option>
+          <option value="150">150%</option>
+          <option value="160">160%</option>
+          <option value="170">170%</option>
+          <option value="175">175%</option>
+        </select></div>
+      <div class="set"><div><div class="t">Скрывать IP на экране</div><div class="d">Для скриншотов и стримов</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-hideip" /><span></span></label></div>
+
+      <h2>Закрытие и фон</h2>
+      <div class="set"><div><div class="t">Сбрасывать DNS после закрытия</div><div class="d">Очищает кэш DNS через Win32 API</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-dns" /><span></span></label></div>
+      <div class="set"><div><div class="t">Возвращать часовой пояс при экстренном закрытии</div><div class="d">Если часовой пояс менялся кнопкой «Починить» (работает и по Ctrl+Alt+K)</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-restore-tz" /><span></span></label></div>
+      <div class="set"><div><div class="t">Крестик сворачивает в трей</div><div class="d">Так работают Watchdog и Ctrl+Alt+K при ~0% CPU. Выход — ПКМ по значку в трее</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-tray" /><span></span></label></div>
+      <div class="set"><div><div class="t">Горячая клавиша Ctrl+Alt+K</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-hotkey" /><span></span></label></div>
+      <div class="set"><div><div class="t">Запускать с Windows (в трей)</div><div class="d">Если включён режим без UAC — стартует сразу от администратора</div></div>
+        <label class="switch"><input type="checkbox" id="cfg-autostart" /><span></span></label></div>
+
+      <h2>Служебное</h2>
+      <div class="sub" id="upd-status-line" style="margin:2px 0 8px">Текущая версия: v6.0.1 · GitHub: MulphanN1/ai-guard</div>
+      <div class="toolbar">
+        <button class="btn ok-outline" id="btn-check-update">Проверить обновления</button>
+        <button class="btn" id="btn-shortcuts">Обновить ярлыки</button>
+        <button class="btn" id="btn-folder">Папка программы</button>
+        <button class="btn" id="btn-selftest">Самотест</button>
+        <button class="btn" id="btn-diag" title="Скопировать обезличенный отчёт без IP">Копировать диагностику</button>
+        <button class="btn" id="btn-vpn" style="display:none">Открыть VPN</button>
+      </div>
+      <div class="selftest" id="selftest"></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-back" id="fix-modal">
+  <div class="modal neutral">
+    <h3>Починить и оптимизировать</h3>
+    <div class="sub" id="fix-sub">Выбери, что исправить сейчас:</div>
+    <div class="fix-list" id="fix-list"></div>
+    <div class="acts">
+      <button class="btn" id="fix-restore-tz" style="display:none; margin-right:auto">Вернуть пояс</button>
+      <button class="btn" id="fix-cancel">Отмена</button>
+      <button class="btn ag" id="fix-apply">Применить</button>
+    </div>
+  </div>
+</div>
+<div class="toasts" id="toasts"></div>
+<script src="app.js?v=6.0.0"></script>
+</body>
+</html>
