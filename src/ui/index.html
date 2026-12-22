@@ -372,6 +372,11 @@
         <label class="switch"><input type="checkbox" id="cfg-fw-agy" /><span></span></label></div>
       <div class="set"><div><div class="t">Включать Chrome в Windows Firewall Kill-Switch</div><div class="d">Осторожно: при выключенном VPN Chrome не сможет открывать сайты, пока не выключишь Firewall KS</div></div>
         <label class="switch"><input type="checkbox" id="cfg-fw-chrome" /><span></span></label></div>
+      <div class="set"><div><div class="t">Менять системный DNS Windows (DoH / NRPT <span class="mono">1.1.1.1</span>)</div><div class="d">Выключи на ноутбуке, если ломается вход в Wi-Fi (например <span class="mono">bmstu_wifi</span>) или домашний DNS. DoH внутри Chrome продолжит работать.</div></div>
+        <div class="set-inline">
+          <button class="btn small" id="btn-restore-dns" title="Удалить правило AIGuard_DoH из Windows и очистить кэш DNS">Вернуть обычный DNS</button>
+          <label class="switch"><input type="checkbox" id="cfg-manage-sys-dns" /><span></span></label>
+        </div></div>
 
       <h2>Запуск Claude AI</h2>
       <div class="set"><div><div class="t">Что открывать кнопкой «Открыть Claude»</div><div class="d">Chrome, Claude Desktop или своя команда</div></div>
@@ -435,7 +440,7 @@
         <label class="switch"><input type="checkbox" id="cfg-autostart" /><span></span></label></div>
 
       <h2>Служебное</h2>
-      <div class="sub" id="upd-status-line" style="margin:2px 0 8px">Текущая версия: v6.0.1 · GitHub: MulphanN1/ai-guard</div>
+      <div class="sub" id="upd-status-line" style="margin:2px 0 8px">Текущая версия: v6.0.2 · GitHub: MulphanN1/ai-guard</div>
       <div class="toolbar">
         <button class="btn ok-outline" id="btn-check-update">Проверить обновления</button>
         <button class="btn" id="btn-shortcuts">Обновить ярлыки</button>

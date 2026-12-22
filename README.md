@@ -1,4 +1,4 @@
-# AI Guard (Claude × Agy) — v6.0.1
+# AI Guard (Claude × Agy) — v6.0.2
 
 [![Latest Release](https://img.shields.io/github/v/release/MulphanN1/ai-guard?label=release&color=3186ff)](https://github.com/MulphanN1/ai-guard/releases/latest)
 [![CI](https://github.com/MulphanN1/ai-guard/actions/workflows/ci.yml/badge.svg)](https://github.com/MulphanN1/ai-guard/actions/workflows/ci.yml)
@@ -23,7 +23,7 @@
 - **Постоянные права администратора без окон UAC:** один клик «Включить права админа (без UAC)» создаёт 4 задачи Планировщика Windows (`HighestAvailable`) — дальше оба ярлыка и автозапуск стартуют сразу от админа без UAC.
 - **Надёжный Tunnel Watchdog (`iphlpapi.dll`):** проверяет реальный маршрут `0.0.0.0/0` (~1 с реакция) и игнорирует `Radmin VPN`, `Teredo`, `Hyper-V` и другие псевдо-адаптеры.
 - **Windows Firewall Kill-Switch:** блокирует прямой IPv4+IPv6 выход `Antigravity.exe`, `language_server.exe`, `agy.exe`, `Claude` (и опционально `Chrome`) мимо VPN. Статус читается через `netsh`.
-- **Строгий DNS DoH (NRPT):** включает `1.1.1.1` / `1.0.0.1` без открытого UDP-фолбэка на `8.8.8.8`.
+- **Строгий DNS DoH (NRPT):** включает `1.1.1.1` / `1.0.0.1` без открытого UDP-фолбэка на `8.8.8.8`. На ноутбуках можно отключить тумблером **«Менять системный DNS Windows»** и в 1 клик нажать **«Вернуть обычный DNS»**, чтобы не ломать captive-порталы вроде `bmstu_wifi` и домашний DNS.
 - **Параллельная проверка Google API:** устраняет ложные падения индекса из-за подвисания одного из эндпоинтов (`cloudcode-pa` / `generativelanguage`).
 - **Встроенное автообновление из GitHub Releases:** кнопка `⬆ Обновить` появляется автоматически при выходе нового релиза (с проверкой `SHA256SUMS.txt` и перезапуском).
 - **Экстренный Kill-Switch `Ctrl+Alt+K`:** мгновенно закрывает защищаемые процессы и сбрасывает кэш DNS.

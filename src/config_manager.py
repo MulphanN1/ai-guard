@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 APP_NAME = "AIGuard"
 LEGACY_APP_NAME = "ClaudeGuard"
 APP_DISPLAY_NAME = "AI Guard"
-APP_VERSION = "6.0.1"
+APP_VERSION = "6.0.2"
 GITHUB_REPO = "MulphanN1/ai-guard"
 
 CONFIG_FILENAME = "config.json"
@@ -86,6 +86,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "auto_heal_fix_chrome": True,
     "auto_launch_after_heal": "none",
     "always_admin": True,
+    "manage_system_dns": True,
 }
 
 
@@ -167,6 +168,7 @@ def _sanitize_config(raw: Dict[str, Any]) -> Dict[str, Any]:
         "auto_heal_fix_tz",
         "auto_heal_fix_chrome",
         "always_admin",
+        "manage_system_dns",
     )
     for k in bool_keys:
         cfg[k] = bool(cfg[k])

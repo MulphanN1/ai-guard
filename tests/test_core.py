@@ -345,3 +345,76 @@ def test_updater_sha256_verification(tmp_path):
     assert updater._verify_sha256(str(f), f.name, sha_txt) is True
     bad_txt = f"{'0' * 64}  AIGuard-v6.0.1-Windows-x64.zip\n"
     assert updater._verify_sha256(str(f), f.name, bad_txt) is False
+
+
+def test_manage_system_dns_toggle_and_disable_ps():
+    assert config_manager._sanitize_config({})["manage_system_dns"] is True
+    assert config_manager._sanitize_config({"manage_system_dns": False})["manage_system_dns"] is False
+
+    pf = {
+        "checks": [{"id": "dns", "status": "warn"}],
+        "dns_detail": {"sys_is_ru": True, "doh_is_ru": False, "chrome_doh": {"ok": True}},
+        "firewall": {"active": True},
+    }
+    plan_on = optimizer.build_fix_plan(pf, {"manage_system_dns": True, "launch_target": "chrome"})
+    plan_off = optimizer.build_fix_plan(pf, {"manage_system_dns": False, "launch_target": "chrome"})
+    assert any(it["id"] == "fix_happ_dns" for it in plan_on["items"])
+    assert not any(it["id"] == "fix_happ_dns" for it in plan_off["items"])
+
+    eng = optimizer.AutoHealEngine(
+        get_cfg=lambda: {"manage_system_dns": False, "auto_heal_fix_dns": True},
+        run_check_fn=lambda _: {},
+        apply_fixes_fn=lambda ids, pf: {"ok": True, "results": []},
+    )
+    allowed = eng._allowed_fix_ids(
+        [{"id": "fix_happ_dns", "checked": True}, {"id": "flush_dns", "checked": True}],
+        {"manage_system_dns": False, "auto_heal_fix_dns": True},
+        {},
+    )
+    assert allowed == ["flush_dns"]
+
+    with patch("optimizer.elevation.run_ps_admin") as mock_ps:
+        res = optimizer.apply_fixes(["fix_happ_dns"], pf, {"manage_system_dns": False})
+    assert res["ok"] is True
+    mock_ps.assert_not_called()
+
+    ps_disable = optimizer._build_disable_windows_doh_ps()
+    assert "AIGuard_DoH" in ps_disable
+    assert "Remove-DnsClientNrptRule" in ps_disable
+    assert "Add-DnsClientNrptRule" not in ps_disable
+    assert "AG_UNLOCKER" not in ps_disable
+
+
+def test_auto_heal_skips_only_system_dns_when_disabled():
+    def fake_check(_):
+        return {
+            "verdict": "caution",
+            "composite_score": 83,
+            "verdict_subtitle": "DNS RU",
+            "firewall": {"active": True},
+            "watchdog": {"enabled": True, "state": "armed"},
+            "pin": {"violated": False, "reasons": []},
+            "google_exit": {"geo_blocked": False},
+            "claude_exit": {"reachable": True},
+            "dns_detail": {"sys_is_ru": True, "doh_is_ru": False, "chrome_doh": {"ok": True}},
+            "deductions": [
+                {"points": -8, "label": "Системный DNS резолвится через российский узел (EDNS)", "tier": "important"},
+                {"points": -5, "label": "IP датацентра", "tier": "myth"},
+            ],
+            "checks": [{"id": "vpn", "status": "pass"}, {"id": "dns", "status": "warn"}],
+            "fix_plan": {"items": [], "can_restore_tz": False, "original_tz": ""},
+        }
+
+    cfg = {
+        "manage_system_dns": False,
+        "auto_heal_max_cycles": 3,
+        "auto_heal_interval_sec": 0.05,
+        "auto_heal_fix_dns": True,
+        "auto_heal_fix_firewall": True,
+    }
+    eng = optimizer.AutoHealEngine(get_cfg=lambda: cfg, run_check_fn=fake_check, apply_fixes_fn=lambda ids, pf: {"ok": True, "results": []})
+    eng.start()
+    eng._thread.join(timeout=5.0)
+    st = eng.get_state()
+    assert st["phase"] == "ready"
+    assert st["score"] == 83

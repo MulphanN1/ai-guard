@@ -133,6 +133,7 @@ def run_gui(start_in_tray: bool = False, forced_mode: Optional[str] = None, no_e
         apply_fixes,
         auto_heal_happ_routing_if_idle,
         build_fix_plan,
+        disable_windows_system_doh,
         restore_original_timezone,
     )
     from preflight import invalidate_reputation_cache, run_preflight
@@ -461,6 +462,9 @@ def run_gui(start_in_tray: bool = False, forced_mode: Optional[str] = None, no_e
         def restore_timezone(self) -> Dict[str, Any]:
             return restore_original_timezone(state["config"])
 
+        def disable_system_dns(self) -> Dict[str, Any]:
+            return disable_windows_system_doh()
+
         def start_auto_heal(self) -> Dict[str, Any]:
             auto_heal.start()
             return auto_heal.get_state()
@@ -603,7 +607,7 @@ def run_gui(start_in_tray: bool = False, forced_mode: Optional[str] = None, no_e
                 f"Claude Exit: {ce.get('country_code', '?')} {ce.get('ip_version', '')}, WARP={ce.get('warp', False)}, PoP={ce.get('colo', '-')}",
                 f"Google/Antigravity: cc={gex.get('country_code', '?')}, GL={gex.get('google_gl', '-')}, ok={gex.get('ok')}, geo_blocked={gex.get('geo_blocked')}",
                 f"Firewall KS: active={fw.get('active')}, rules={fw.get('rule_count', 0)}, chrome={fw.get('has_chrome')}, agy={fw.get('has_agy')}",
-                f"NRPT: aiguard_doh={nrpt.get('aiguard_doh_active')}, ag_unlocker={nrpt.get('has_ag_unlocker')}",
+                f"NRPT: aiguard_doh={nrpt.get('aiguard_doh_active')}, ag_unlocker={nrpt.get('has_ag_unlocker')}, manage_system_dns={bool(c.get('manage_system_dns', True))}",
                 "Checks:",
             ]
             for ch in pf.get("checks") or []:

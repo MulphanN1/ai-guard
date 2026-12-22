@@ -31,7 +31,7 @@ const S = {
   dangerLinkWarnAt: 0,
   autoLaunchedForCycle: false,
   updateInfo: null,
-  appVersion: '6.0.1',
+  appVersion: '6.0.2',
   githubRepo: 'MulphanN1/ai-guard',
 };
 
@@ -1024,6 +1024,7 @@ function applyCfg() {
   $('cfg-kill-ag').checked = !!c.kill_antigravity;
   $('cfg-fw-agy').checked = c.firewall_include_agy !== false;
   $('cfg-fw-chrome').checked = !!c.firewall_include_chrome;
+  $('cfg-manage-sys-dns').checked = c.manage_system_dns !== false;
 
   $('cfg-target').value = c.launch_target || 'chrome';
   $('cfg-url').value = c.launch_url || 'https://claude.ai';
@@ -1173,6 +1174,18 @@ function bind() {
   $('cfg-kill-ag').onchange = async (e) => { await save({ kill_antigravity: e.target.checked }); refreshProcs(); };
   $('cfg-fw-agy').onchange = async (e) => { await save({ firewall_include_agy: e.target.checked }); await maybeReapplyFirewall(); };
   $('cfg-fw-chrome').onchange = async (e) => { await save({ firewall_include_chrome: e.target.checked }); await maybeReapplyFirewall(); };
+  $('cfg-manage-sys-dns').onchange = async (e) => {
+    await save({ manage_system_dns: e.target.checked });
+    if (S.pf) runCheck(false);
+  };
+  $('btn-restore-dns').onclick = async () => {
+    $('btn-restore-dns').disabled = true;
+    try {
+      const r = await api().disable_system_dns();
+      toast(r.message, r.ok ? '' : 'warn');
+      if (r.ok && S.pf) runCheck(false);
+    } finally { $('btn-restore-dns').disabled = false; }
+  };
 
   $('cfg-target').onchange = (e) => { rows(); save({ launch_target: e.target.value }); };
   $('cfg-profile').onchange = (e) => save({ chrome_profile: e.target.value });

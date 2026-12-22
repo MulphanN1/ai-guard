@@ -388,6 +388,31 @@ def _enable_windows_system_doh() -> Dict[str, Any]:
     }
 
 
+def _build_disable_windows_doh_ps() -> str:
+    """Генерирует PowerShell для безопасного удаления только правила NRPT AIGuard_DoH."""
+    return (
+        "  Get-DnsClientNrptRule -ErrorAction SilentlyContinue | "
+        "Where-Object { $_.Comment -eq 'AIGuard_DoH' } | "
+        "ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }\n"
+        "  Clear-DnsClientCache -ErrorAction SilentlyContinue\n"
+    )
+
+
+def disable_windows_system_doh() -> Dict[str, Any]:
+    """Удаляет глобальное правило NRPT AIGuard_DoH, не затрагивая чужие правила (например AG_UNLOCKER)."""
+    res = elevation.run_ps_admin(_build_disable_windows_doh_ps(), timeout=35)
+    if not res.get("ok"):
+        return {
+            "ok": False,
+            "message": f"Не удалось убрать правило DNS AIGuard_DoH: {res.get('error', 'нет прав UAC')}",
+        }
+    flush_dns()
+    return {
+        "ok": True,
+        "message": "Обычный системный DNS возвращён (правило AIGuard_DoH удалено, кэш очищен).",
+    }
+
+
 def _enable_chrome_doh() -> Dict[str, Any]:
     if not _ensure_chrome_closed():
         return {"ok": False, "message": "Не удалось закрыть Chrome перед настройкой DoH"}
@@ -535,7 +560,8 @@ def build_fix_plan(pf: Dict[str, Any], cfg: Dict[str, Any]) -> Dict[str, Any]:
         sys_ru = bool(dns_det.get("sys_is_ru"))
         doh_on = bool((dns_det.get("chrome_doh") or {}).get("ok"))
         doh_ru = bool(dns_det.get("doh_is_ru"))
-        if sys_ru:
+        manage_sys_dns = bool(cfg.get("manage_system_dns", True))
+        if sys_ru and manage_sys_dns:
             items.append({
                 "id": "fix_happ_dns",
                 "title": "Включить строгий системный DoH Windows (1.1.1.1)",
@@ -615,9 +641,15 @@ def apply_fixes(
     admin_ps_parts: List[str] = []
     admin_meta: List[tuple[str, str]] = []
 
-    if "fix_happ_dns" in wanted:
+    if "fix_happ_dns" in wanted and bool(cfg.get("manage_system_dns", True)):
         admin_ps_parts.append(_build_windows_doh_ps())
         admin_meta.append(("fix_happ_dns", "Системный DNS переведён на строгий 1.1.1.1/1.0.0.1 DoH (NRPT)."))
+    elif "fix_happ_dns" in wanted:
+        results.append({
+            "id": "fix_happ_dns",
+            "ok": True,
+            "message": "Системный DNS (NRPT) пропущен — отключено в настройках.",
+        })
 
     if "enable_firewall" in wanted:
         inc_chrome = bool(cfg.get("firewall_include_chrome", False))
@@ -645,7 +677,7 @@ def apply_fixes(
         combined_ps = "\n".join(admin_ps_parts)
         adm_res = elevation.run_ps_admin(combined_ps, timeout=50)
         if adm_res.get("ok"):
-            if "fix_happ_dns" in wanted:
+            if "fix_happ_dns" in wanted and bool(cfg.get("manage_system_dns", True)):
                 flush_dns()
                 try:
                     auto_heal_happ_routing_if_idle()
@@ -834,6 +866,9 @@ class AutoHealEngine:
             # Язык Chrome меняем только если явно отмечен в плане
             if aid == "chrome_lang" and not it.get("checked"):
                 continue
+            # Глобальный NRPT DoH не трогаем, если отключено в настройках (например на ноутбуке)
+            if aid == "fix_happ_dns" and not bool(cfg.get("manage_system_dns", True)):
+                continue
             cfg_flag = flag_map.get(aid)
             if cfg_flag and not cfg.get(cfg_flag, True):
                 continue
@@ -980,6 +1015,29 @@ class AutoHealEngine:
                     self._state["running"] = False
                     self._state["phase"] = "ready"
                     self._state["message"] = "Всё готово — можно работать!"
+                self._emit()
+                return
+            elif (
+                verdict == "caution"
+                and not bool(cfg.get("manage_system_dns", True))
+                and vpn_ok
+                and claude_exit.get("reachable")
+                and not pin.get("violated")
+                and not google_exit.get("geo_blocked")
+                and not webrtc_bad
+                and bool((pf.get("dns_detail") or {}).get("sys_is_ru"))
+                and not bool((pf.get("dns_detail") or {}).get("doh_is_ru"))
+                and (pills["firewall"] == "ok" or not cfg.get("auto_heal_fix_firewall", True))
+                and not any(
+                    isinstance(d, dict) and d.get("tier") in ("critical", "important") and "DNS" not in str(d.get("label") or "")
+                    for d in (pf.get("deductions") or [])
+                )
+            ):
+                self._push_log("ok", f"Готово ({score}/100) — системный DNS пропущен по настройке.")
+                with self._lock:
+                    self._state["running"] = False
+                    self._state["phase"] = "ready"
+                    self._state["message"] = "Всё готово (системный DNS не меняется)."
                 self._emit()
                 return
             else:
