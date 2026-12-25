@@ -418,3 +418,44 @@ def test_auto_heal_skips_only_system_dns_when_disabled():
     st = eng.get_state()
     assert st["phase"] == "ready"
     assert st["score"] == 83
+
+
+def test_updater_redirect_fallback_on_403():
+    import urllib.error
+    err = urllib.error.HTTPError("https://api.github.com/...", 403, "rate limit", {}, None)
+    with patch("updater._http_get_bytes", side_effect=err), patch(
+        "updater._resolve_latest_tag_redirect", return_value="v9.8.7"
+    ):
+        info = updater.check_for_updates()
+    assert info["ok"] is True
+    assert info["source"] == "redirect_fallback"
+    assert info["latest_version"] == "9.8.7"
+    assert info["update_available"] is True
+    assert info["zip_name"] == "AIGuard-v9.8.7-Windows-x64.zip"
+    assert info["exe_name"] == "AIGuard-v9.8.7-Windows-x64-Portable.exe"
+
+
+def test_updater_write_job_and_script_cyrillic(tmp_path):
+    app_dir = tmp_path / "Папка (тест)"
+    app_dir.mkdir()
+    exe = app_dir / "AIGuard.exe"
+    exe.write_bytes(b"old")
+    new_f = tmp_path / "new.exe"
+    new_f.write_bytes(b"new")
+    ps1, job = updater.write_update_job_and_script(
+        kind="onefile",
+        current_exe=str(exe),
+        app_dir=str(app_dir),
+        pid=12345,
+        parent_pid=0,
+        new_file=str(new_f),
+        upd_root=str(tmp_path / "upd"),
+        log_path=str(tmp_path / "update.log"),
+        relaunch=False,
+        show_error_popup=False,
+        script_dir=str(tmp_path),
+    )
+    payload = json.loads(open(job, encoding="utf-8").read())
+    assert payload["kind"] == "onefile"
+    assert payload["current_exe"].endswith("AIGuard.exe")
+    assert "param(" in open(ps1, encoding="utf-8-sig").read()

@@ -138,6 +138,7 @@ def run_gui(start_in_tray: bool = False, forced_mode: Optional[str] = None, no_e
     )
     from preflight import invalidate_reputation_cache, run_preflight
     import updater
+    updater.cleanup_old_backups()
     from system_tools import (
         WEBVIEW2_DOWNLOAD_URL,
         GlobalHotkeyListener,
@@ -607,7 +608,7 @@ def run_gui(start_in_tray: bool = False, forced_mode: Optional[str] = None, no_e
                 f"Claude Exit: {ce.get('country_code', '?')} {ce.get('ip_version', '')}, WARP={ce.get('warp', False)}, PoP={ce.get('colo', '-')}",
                 f"Google/Antigravity: cc={gex.get('country_code', '?')}, GL={gex.get('google_gl', '-')}, ok={gex.get('ok')}, geo_blocked={gex.get('geo_blocked')}",
                 f"Firewall KS: active={fw.get('active')}, rules={fw.get('rule_count', 0)}, chrome={fw.get('has_chrome')}, agy={fw.get('has_agy')}",
-                f"NRPT: aiguard_doh={nrpt.get('aiguard_doh_active')}, ag_unlocker={nrpt.get('has_ag_unlocker')}, manage_system_dns={bool(c.get('manage_system_dns', True))}",
+                f"NRPT: aiguard_doh={nrpt.get('aiguard_doh_active')}, ag_unlocker={nrpt.get('has_ag_unlocker')}, manage_system_dns={bool(state['config'].get('manage_system_dns', True))}",
                 "Checks:",
             ]
             for ch in pf.get("checks") or []:
