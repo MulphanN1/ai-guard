@@ -31,7 +31,7 @@ const S = {
   dangerLinkWarnAt: 0,
   autoLaunchedForCycle: false,
   updateInfo: null,
-  appVersion: '6.0.2',
+  appVersion: '6.0.4',
   githubRepo: 'MulphanN1/ai-guard',
 };
 

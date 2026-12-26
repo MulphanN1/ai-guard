@@ -11,7 +11,7 @@ from typing import Any, Dict, List
 APP_NAME = "AIGuard"
 LEGACY_APP_NAME = "ClaudeGuard"
 APP_DISPLAY_NAME = "AI Guard"
-APP_VERSION = "6.0.3"
+APP_VERSION = "6.0.4"
 GITHUB_REPO = "MulphanN1/ai-guard"
 
 CONFIG_FILENAME = "config.json"

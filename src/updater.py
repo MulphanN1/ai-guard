@@ -21,6 +21,7 @@ from config_manager import APP_VERSION, GITHUB_REPO
 
 CREATE_NO_WINDOW = 0x08000000
 CREATE_NEW_PROCESS_GROUP = 0x00000200
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
 USER_AGENT = f"AIGuard/{APP_VERSION} (+https://github.com/{GITHUB_REPO})"
 UPDATE_LOG_PATH = os.path.join(tempfile.gettempdir(), "aiguard_update.log")
 RELEASES_LATEST_WEB = f"https://github.com/{GITHUB_REPO}/releases/latest"
@@ -133,6 +134,12 @@ function Invoke-Relaunch($jobObj) {
     if ($useTask) {
         Write-Log "Relaunching via scheduled task $taskName"
         & schtasks.exe /Run /TN $taskName | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            Write-Log "Scheduled task relaunch failed (exit=$LASTEXITCODE), falling back to Start-Process"
+            Start-Process -FilePath $curExe -WorkingDirectory $appDir | Out-Null
+        } else {
+            Write-Log "Scheduled task $taskName triggered (exit=0)"
+        }
     } else {
         Write-Log "Relaunching directly: $curExe"
         Start-Process -FilePath $curExe -WorkingDirectory $appDir | Out-Null
@@ -145,7 +152,7 @@ try {
     $appDir = [string]$job.app_dir
     $normCur = [System.IO.Path]::GetFullPath($curExe)
 
-    Wait-ExitSafe ([int]$job.pid) "" 20
+    Wait-ExitSafe ([int]$job.pid) $normCur 20
     if ([int]$job.parent_pid -gt 0) {
         Wait-ExitSafe ([int]$job.parent_pid) $normCur 15
     }
@@ -269,6 +276,11 @@ try {
     try {
         if ($JobPath -and (Test-Path -LiteralPath $JobPath)) {
             Remove-Item -LiteralPath $JobPath -Force -ErrorAction SilentlyContinue
+        }
+    } catch {}
+    try {
+        if ($PSCommandPath -and (Test-Path -LiteralPath $PSCommandPath)) {
+            Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue
         }
     } catch {}
 }
@@ -615,6 +627,58 @@ def write_update_job_and_script(
     return ps1_path, job_path
 
 
+def _spawn_detached_updater(cmd_args: List[str]) -> str:
+    """Запускает powershell-апдейтер вне Job Object задачи Планировщика (WMI -> breakaway -> Popen)."""
+    if sys.platform == "win32":
+        env = dict(os.environ)
+        env["AIG_UPD_CMD"] = subprocess.list2cmdline(cmd_args)
+        ps_wmi = (
+            "$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ ShowWindow = [uint16]0 }; "
+            "$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create "
+            "-Arguments @{ CommandLine = $env:AIG_UPD_CMD; ProcessStartupInformation = $si }; "
+            "if ($r.ReturnValue -ne 0 -or -not $r.ProcessId) { exit 2 }; "
+            "Write-Output $r.ProcessId"
+        )
+        try:
+            res = subprocess.run(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-WindowStyle",
+                    "Hidden",
+                    "-Command",
+                    ps_wmi,
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                creationflags=CREATE_NO_WINDOW,
+                timeout=10,
+            )
+            if res.returncode == 0 and (res.stdout or "").strip().isdigit():
+                return "wmi"
+        except Exception:
+            pass
+
+        try:
+            subprocess.Popen(
+                cmd_args,
+                creationflags=CREATE_BREAKAWAY_FROM_JOB | CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
+                close_fds=True,
+            )
+            return "breakaway"
+        except OSError:
+            pass
+
+    subprocess.Popen(
+        cmd_args,
+        creationflags=CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
+        close_fds=True,
+    )
+    return "popen"
+
+
 def download_and_apply_update(
     release_info: Optional[Dict[str, Any]] = None,
     on_exit_cb: Optional[Callable[[], None]] = None,
@@ -701,7 +765,7 @@ def download_and_apply_update(
             show_error_popup=True,
         )
 
-        subprocess.Popen(
+        _spawn_detached_updater(
             [
                 "powershell.exe",
                 "-NoProfile",
@@ -713,9 +777,7 @@ def download_and_apply_update(
                 ps1_path,
                 "-JobPath",
                 job_path,
-            ],
-            creationflags=CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP,
-            close_fds=True,
+            ]
         )
         if on_exit_cb:
             on_exit_cb()

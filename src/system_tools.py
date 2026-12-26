@@ -20,6 +20,248 @@ from config_manager import CRASH_LOG_PATH
 import elevation
 
 CREATE_NO_WINDOW = 0x08000000
+CREATE_NEW_PROCESS_GROUP = 0x00000200
+_PROCESS_QUERY_INFORMATION = 0x0400
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+_TOKEN_ASSIGN_PRIMARY = 0x0001
+_TOKEN_DUPLICATE = 0x0002
+_TOKEN_QUERY = 0x0008
+_MAXIMUM_ALLOWED = 0x02000000
+_SECURITY_IMPERSONATION = 2
+_TOKEN_PRIMARY = 1
+_TOKEN_ELEVATION_CLASS = 20
+_STARTF_USESHOWWINDOW = 0x00000001
+_SW_SHOWNORMAL = 1
+
+
+class _STARTUPINFOW(ctypes.Structure):
+    _fields_ = [
+        ("cb", wt.DWORD),
+        ("lpReserved", wt.LPWSTR),
+        ("lpDesktop", wt.LPWSTR),
+        ("lpTitle", wt.LPWSTR),
+        ("dwX", wt.DWORD),
+        ("dwY", wt.DWORD),
+        ("dwXSize", wt.DWORD),
+        ("dwYSize", wt.DWORD),
+        ("dwXCountChars", wt.DWORD),
+        ("dwYCountChars", wt.DWORD),
+        ("dwFillAttribute", wt.DWORD),
+        ("dwFlags", wt.DWORD),
+        ("wShowWindow", wt.WORD),
+        ("cbReserved2", wt.WORD),
+        ("lpReserved2", ctypes.POINTER(ctypes.c_byte)),
+        ("hStdInput", wt.HANDLE),
+        ("hStdOutput", wt.HANDLE),
+        ("hStdError", wt.HANDLE),
+    ]
+
+
+class _PROCESS_INFORMATION(ctypes.Structure):
+    _fields_ = [
+        ("hProcess", wt.HANDLE),
+        ("hThread", wt.HANDLE),
+        ("dwProcessId", wt.DWORD),
+        ("dwThreadId", wt.DWORD),
+    ]
+
+
+def _is_token_elevated(advapi32, token_handle: int) -> Optional[bool]:
+    val = wt.DWORD(0)
+    ret_len = wt.DWORD(0)
+    ok = advapi32.GetTokenInformation(
+        wt.HANDLE(token_handle),
+        _TOKEN_ELEVATION_CLASS,
+        ctypes.byref(val),
+        ctypes.sizeof(val),
+        ctypes.byref(ret_len),
+    )
+    if not ok:
+        return None
+    return bool(val.value)
+
+
+def _launch_via_shell_token(argv: List[str], cwd: Optional[str] = None) -> bool:
+    """Запускает процесс от обычного (Medium IL) токена explorer.exe через CreateProcessWithTokenW."""
+    if sys.platform != "win32" or not argv:
+        return False
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+
+    user32.GetShellWindow.restype = wt.HWND
+    user32.GetShellWindow.argtypes = []
+    user32.GetWindowThreadProcessId.restype = wt.DWORD
+    user32.GetWindowThreadProcessId.argtypes = [wt.HWND, ctypes.POINTER(wt.DWORD)]
+
+    kernel32.OpenProcess.restype = wt.HANDLE
+    kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+    kernel32.CloseHandle.restype = wt.BOOL
+    kernel32.CloseHandle.argtypes = [wt.HANDLE]
+
+    advapi32.OpenProcessToken.restype = wt.BOOL
+    advapi32.OpenProcessToken.argtypes = [wt.HANDLE, wt.DWORD, ctypes.POINTER(wt.HANDLE)]
+    advapi32.GetTokenInformation.restype = wt.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wt.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wt.DWORD,
+        ctypes.POINTER(wt.DWORD),
+    ]
+    advapi32.DuplicateTokenEx.restype = wt.BOOL
+    advapi32.DuplicateTokenEx.argtypes = [
+        wt.HANDLE,
+        wt.DWORD,
+        ctypes.c_void_p,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.POINTER(wt.HANDLE),
+    ]
+    advapi32.CreateProcessWithTokenW.restype = wt.BOOL
+    advapi32.CreateProcessWithTokenW.argtypes = [
+        wt.HANDLE,
+        wt.DWORD,
+        wt.LPCWSTR,
+        wt.LPWSTR,
+        wt.DWORD,
+        ctypes.c_void_p,
+        wt.LPCWSTR,
+        ctypes.POINTER(_STARTUPINFOW),
+        ctypes.POINTER(_PROCESS_INFORMATION),
+    ]
+
+    hwnd = user32.GetShellWindow()
+    if not hwnd:
+        return False
+    shell_pid = wt.DWORD(0)
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(shell_pid))
+    if not shell_pid.value:
+        return False
+
+    h_proc = None
+    h_tok = None
+    h_primary = None
+    pi = _PROCESS_INFORMATION()
+    try:
+        h_proc = kernel32.OpenProcess(_PROCESS_QUERY_INFORMATION, False, shell_pid.value)
+        if not h_proc:
+            h_proc = kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, shell_pid.value)
+        if not h_proc:
+            return False
+
+        tok_tmp = wt.HANDLE()
+        if not advapi32.OpenProcessToken(h_proc, _TOKEN_DUPLICATE | _TOKEN_QUERY | _TOKEN_ASSIGN_PRIMARY, ctypes.byref(tok_tmp)):
+            if not advapi32.OpenProcessToken(h_proc, _TOKEN_DUPLICATE | _TOKEN_QUERY, ctypes.byref(tok_tmp)):
+                return False
+        h_tok = tok_tmp
+
+        if _is_token_elevated(advapi32, h_tok.value) is True:
+            return False
+
+        primary_tmp = wt.HANDLE()
+        if not advapi32.DuplicateTokenEx(
+            h_tok,
+            _MAXIMUM_ALLOWED,
+            None,
+            _SECURITY_IMPERSONATION,
+            _TOKEN_PRIMARY,
+            ctypes.byref(primary_tmp),
+        ):
+            return False
+        h_primary = primary_tmp
+
+        exe_cand = argv[0]
+        app_name = exe_cand if os.path.isfile(exe_cand) else None
+        work_dir = cwd or (os.path.dirname(os.path.abspath(exe_cand)) if app_name else None)
+        cmd_buf = ctypes.create_unicode_buffer(subprocess.list2cmdline(argv))
+
+        si = _STARTUPINFOW()
+        si.cb = ctypes.sizeof(_STARTUPINFOW)
+        si.lpDesktop = "winsta0\\default"
+        si.dwFlags = _STARTF_USESHOWWINDOW
+        si.wShowWindow = _SW_SHOWNORMAL
+
+        ok = advapi32.CreateProcessWithTokenW(
+            h_primary,
+            0,
+            app_name,
+            cmd_buf,
+            CREATE_NEW_PROCESS_GROUP,
+            None,
+            work_dir,
+            ctypes.byref(si),
+            ctypes.byref(pi),
+        )
+        return bool(ok)
+    except Exception:
+        return False
+    finally:
+        for h in (pi.hThread, pi.hProcess, h_primary, h_tok, h_proc):
+            if h:
+                try:
+                    kernel32.CloseHandle(h)
+                except Exception:
+                    pass
+
+
+def _launch_via_explorer_com(target: str, args_str: str = "", cwd: str = "") -> bool:
+    """Fallback без seclogon: вызывает ShellExecute внутри процесса explorer.exe (Medium IL, вне Job)."""
+    if sys.platform != "win32" or not target:
+        return False
+    env = dict(os.environ)
+    env["AIG_SH_TGT"] = target
+    env["AIG_SH_ARG"] = args_str
+    env["AIG_SH_DIR"] = cwd
+    ps_cmd = (
+        "$sh = New-Object -ComObject Shell.Application; "
+        "$sw = $sh.Windows(); "
+        "$hwnd = 0; "
+        "$desk = $sw.FindWindowSW(0, $null, 8, [ref]$hwnd, 1); "
+        "if (-not $desk) { exit 2 }; "
+        "$desk.Document.Application.ShellExecute($env:AIG_SH_TGT, $env:AIG_SH_ARG, $env:AIG_SH_DIR, 'open', 1)"
+    )
+    try:
+        res = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps_cmd],
+            env=env,
+            capture_output=True,
+            creationflags=CREATE_NO_WINDOW,
+            timeout=10,
+        )
+        return res.returncode == 0
+    except Exception:
+        return False
+
+
+def launch_unelevated(argv: List[str], cwd: Optional[str] = None) -> str:
+    """Запускает приложение без прав администратора, чтобы не ломать UIPI/хоткеи и не тащить в Job задачи."""
+    if not argv:
+        raise ValueError("Empty command argv")
+    if sys.platform != "win32" or not elevation.is_admin():
+        subprocess.Popen(argv, cwd=cwd, close_fds=True)
+        return "direct"
+
+    if _launch_via_shell_token(argv, cwd=cwd):
+        return "token"
+
+    args_str = subprocess.list2cmdline(argv[1:]) if len(argv) > 1 else ""
+    work_dir = cwd or (os.path.dirname(os.path.abspath(argv[0])) if os.path.isfile(argv[0]) else "")
+    if _launch_via_explorer_com(argv[0], args_str=args_str, cwd=work_dir):
+        return "shell_com"
+
+    subprocess.Popen(argv, cwd=cwd, close_fds=True)
+    return "fallback_elevated"
+
+
+def open_url_unelevated(url: str) -> str:
+    """Открывает URL в браузере по умолчанию без наследования прав администратора."""
+    if sys.platform == "win32" and elevation.is_admin():
+        if _launch_via_explorer_com(url):
+            return "shell_com"
+    webbrowser.open(url)
+    return "direct"
 
 MOD_ALT = 0x0001
 MOD_CONTROL = 0x0002
@@ -403,16 +645,16 @@ def launch_google_target(cfg: Dict[str, Any]) -> Dict[str, Any]:
             exe = find_antigravity_exe()
             if not exe:
                 return {"ok": False, "message": f"{label} не найден на этом ПК. Выбери Gemini в Chrome в Настройках."}
-            subprocess.Popen([exe], close_fds=True)
+            launch_unelevated([exe])
             return {"ok": True, "message": f"Запущен {label}"}
 
         url = "https://aistudio.google.com" if target == "aistudio_chrome" else "https://gemini.google.com"
         chrome = find_chrome_exe()
         prof = cfg.get("google_chrome_profile") or cfg.get("chrome_profile") or "Default"
         if chrome:
-            subprocess.Popen([chrome, f"--profile-directory={prof}", url], close_fds=True)
+            launch_unelevated([chrome, f"--profile-directory={prof}", url])
             return {"ok": True, "message": f"Открыт {url} в Chrome (профиль {prof})"}
-        webbrowser.open(url)
+        open_url_unelevated(url)
         return {"ok": True, "message": f"Открыт {url} в браузере по умолчанию"}
     except Exception as e:
         return {"ok": False, "message": f"Ошибка запуска Google/Antigravity: {e}"}
@@ -428,7 +670,7 @@ def launch_claude(cfg: Dict[str, Any]) -> Dict[str, Any]:
             exe = find_claude_desktop_exe()
             if not exe:
                 return {"ok": False, "message": "Claude Desktop не установлен на этом ПК. Выбери Chrome в Настройках."}
-            subprocess.Popen([exe], close_fds=True)
+            launch_unelevated([exe])
             return {"ok": True, "message": "Запущен Claude Desktop"}
 
         if target == "custom":
@@ -439,15 +681,15 @@ def launch_claude(cfg: Dict[str, Any]) -> Dict[str, Any]:
             parts = shlex.split(cmd_str, posix=False)
             if not parts:
                 return {"ok": False, "message": "Некорректная команда запуска."}
-            subprocess.Popen([p.strip('"') for p in parts], close_fds=True)
+            launch_unelevated([p.strip('"') for p in parts])
             return {"ok": True, "message": "Выполнена команда запуска"}
 
         chrome = find_chrome_exe()
         prof = cfg.get("chrome_profile") or "Default"
         if chrome:
-            subprocess.Popen([chrome, f"--profile-directory={prof}", url], close_fds=True)
+            launch_unelevated([chrome, f"--profile-directory={prof}", url])
             return {"ok": True, "message": f"Открыт {url} в Chrome (профиль {prof})"}
-        webbrowser.open(url)
+        open_url_unelevated(url)
         return {"ok": True, "message": f"Открыт {url} в браузере по умолчанию"}
     except Exception as e:
         return {"ok": False, "message": f"Ошибка запуска: {e}"}
@@ -472,7 +714,7 @@ def open_external_url(url: str) -> Dict[str, Any]:
     if not isinstance(url, str) or not url.startswith(("https://", "http://")):
         return {"ok": False, "message": "Недопустимый URL"}
     try:
-        webbrowser.open(url)
+        open_url_unelevated(url)
         return {"ok": True, "message": f"Открыт {url}"}
     except Exception as e:
         return {"ok": False, "message": str(e)}

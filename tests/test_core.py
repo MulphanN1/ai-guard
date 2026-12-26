@@ -17,6 +17,7 @@ import config_manager
 import elevation
 import optimizer
 import preflight
+import system_tools
 import updater
 import watchdog
 
@@ -459,3 +460,69 @@ def test_updater_write_job_and_script_cyrillic(tmp_path):
     assert payload["kind"] == "onefile"
     assert payload["current_exe"].endswith("AIGuard.exe")
     assert "param(" in open(ps1, encoding="utf-8-sig").read()
+
+
+def test_launch_unelevated_direct_when_not_admin():
+    with patch("system_tools.elevation.is_admin", return_value=False), patch(
+        "system_tools.subprocess.Popen"
+    ) as mock_popen:
+        mode = system_tools.launch_unelevated([r"C:\Apps\Antigravity.exe"])
+    assert mode == "direct"
+    mock_popen.assert_called_once_with([r"C:\Apps\Antigravity.exe"], cwd=None, close_fds=True)
+
+
+def test_launch_unelevated_uses_shell_token_and_com_fallback_when_admin():
+    with patch("system_tools.sys.platform", "win32"), patch(
+        "system_tools.elevation.is_admin", return_value=True
+    ), patch("system_tools._launch_via_shell_token", return_value=True) as mock_tok, patch(
+        "system_tools.subprocess.Popen"
+    ) as mock_popen:
+        mode = system_tools.launch_unelevated([r"C:\Apps\Antigravity.exe", "--flag"])
+    assert mode == "token"
+    mock_tok.assert_called_once()
+    mock_popen.assert_not_called()
+
+    with patch("system_tools.sys.platform", "win32"), patch(
+        "system_tools.elevation.is_admin", return_value=True
+    ), patch("system_tools._launch_via_shell_token", return_value=False), patch(
+        "system_tools._launch_via_explorer_com", return_value=True
+    ) as mock_com, patch("system_tools.subprocess.Popen") as mock_popen:
+        mode2 = system_tools.launch_unelevated([r"C:\Apps\Chrome.exe", "https://claude.ai"])
+    assert mode2 == "shell_com"
+    mock_com.assert_called_once()
+    mock_popen.assert_not_called()
+
+
+def test_launch_google_and_claude_call_launch_unelevated():
+    with patch("system_tools.find_antigravity_exe", return_value=r"C:\Apps\Antigravity.exe"), patch(
+        "system_tools.launch_unelevated", return_value="token"
+    ) as mock_launch:
+        res = system_tools.launch_google_target({"google_launch_target": "antigravity_2"})
+    assert res["ok"] is True
+    mock_launch.assert_called_once_with([r"C:\Apps\Antigravity.exe"])
+
+    with patch("system_tools.find_claude_desktop_exe", return_value=r"C:\Apps\claude.exe"), patch(
+        "system_tools.launch_unelevated", return_value="token"
+    ) as mock_launch:
+        res2 = system_tools.launch_claude({"launch_target": "claude_desktop"})
+    assert res2["ok"] is True
+    mock_launch.assert_called_once_with([r"C:\Apps\claude.exe"])
+
+
+def test_updater_spawn_detached_uses_wmi_then_fallbacks():
+    ok_res = SimpleNamespace(returncode=0, stdout="4242\n", stderr="")
+    with patch("updater.sys.platform", "win32"), patch(
+        "updater.subprocess.run", return_value=ok_res
+    ) as mock_run, patch("updater.subprocess.Popen") as mock_popen:
+        mode = updater._spawn_detached_updater(["powershell.exe", "-File", "a.ps1"])
+    assert mode == "wmi"
+    mock_run.assert_called_once()
+    mock_popen.assert_not_called()
+
+    fail_res = SimpleNamespace(returncode=2, stdout="", stderr="wmi error")
+    with patch("updater.sys.platform", "win32"), patch(
+        "updater.subprocess.run", return_value=fail_res
+    ), patch("updater.subprocess.Popen", side_effect=[OSError("denied"), None]) as mock_popen:
+        mode2 = updater._spawn_detached_updater(["powershell.exe", "-File", "a.ps1"])
+    assert mode2 == "popen"
+    assert mock_popen.call_count == 2
